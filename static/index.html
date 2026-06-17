@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MazeLab — Weighted Pathfinding</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0b0f;
+  --panel:#111318;
+  --panel2:#0d0e13;
+  --border:#252836;
+  --border2:#1a1c26;
+  --accent:#00e5b0;
+  --accent-dim:rgba(0,229,176,.12);
+  --red:#ff5f5f;
+  --red-dim:rgba(255,95,95,.12);
+  --yellow:#f5c842;
+  --blue:#5b9cf6;
+  --text:#eef1f8;
+  --text2:#c8cedf;
+  --muted:#6b738f;
+  --muted2:#4a5068;
+}
+
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px}
+#app{display:flex;flex-direction:column;height:100vh}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   TOP BAR (Optimized for 100% Zoom Fitting)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+#topbar{
+  display:flex;align-items:center;
+  background:var(--panel);border-bottom:1px solid var(--border);
+  flex-shrink:0;height:56px;justify-content:space-between;
+}
+
+.tb-brand{
+  padding:0 16px;border-right:1px solid var(--border);
+  display:flex;flex-direction:column;justify-content:center;height:100%;
+  width:260px;min-width:260px;
+}
+.tb-logo{font-size:1.15rem;font-weight:800;letter-spacing:-.02em}
+.tb-logo span{color:var(--accent)}
+.tb-sub{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--muted);letter-spacing:.02em;margin-top:1px;white-space:nowrap}
+
+.tb-legend{
+  display:flex;align-items:center;gap:14px;
+  padding:0 16px;border-right:1px solid var(--border);
+  height:100%;flex:1;overflow-x:auto;
+}
+.tb-legend-title{
+  font-family:'IBM Plex Mono',monospace;font-size:.65rem;
+  color:var(--muted);letter-spacing:.1em;text-transform:uppercase;
+  white-space:nowrap;margin-right:2px;
+}
+.leg-item{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.leg-swatch{width:14px;height:14px;border-radius:3px;flex-shrink:0}
+.leg-name{font-size:.78rem;font-weight:700;color:#ffffff}
+.leg-cost{font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:var(--text2);margin-left:1px;font-weight:700}
+.leg-divider{width:1px;height:16px;background:var(--border2);flex-shrink:0}
+
+.tb-actions{
+  display:flex;align-items:center;gap:8px;
+  padding:0 16px;height:100%;flex-shrink:0;
+}
+.tb-btn{
+  padding:6px 12px;border-radius:6px;font-family:'Inter',sans-serif;
+  font-size:.78rem;font-weight:700;cursor:pointer;border:none;
+  transition:all .15s;letter-spacing:.01em;white-space:nowrap;
+}
+.tb-btn-ghost{background:transparent;color:#ffffff;border:1px solid #ffffff}
+.tb-btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.tb-btn-danger{background:transparent;color:#ffffff;border:1px solid var(--red)}
+.tb-btn-danger:hover{background:var(--red-dim);color:var(--red);border-color:var(--red)}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   BODY
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+#body{display:flex;flex:1;overflow:hidden}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   SIDEBAR
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+#sidebar{
+  width:320px;min-width:320px;
+  background:var(--panel);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+
+/* Tab bar */
+#sidebar-tabs{
+  display:flex;border-bottom:1px solid var(--border);
+  flex-shrink:0;background:var(--panel2)}
+.stab{
+  flex:1;padding:14px 8px;text-align:center;
+  font-size:.8rem;font-weight:700;letter-spacing:.04em;
+  cursor:pointer;color:var(--muted);
+  border-bottom:2px solid transparent;transition:all .15s;
+  text-transform:uppercase;
+}
+.stab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--panel)}
+.stab:hover:not(.active){color:var(--text2)}
+
+/* Panes */
+.tab-pane{display:none;flex-direction:column;gap:0;overflow:hidden;flex:1}
+.tab-pane.active{display:flex}
+
+/* Section blocks inside pane */
+.sb-section{
+  padding:20px 22px;border-bottom:1px solid var(--border2);
+  flex-shrink:0;
+}
+.sb-section:last-child{border-bottom:none}
+
+.sec-label{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:.68rem;letter-spacing:.14em;color:#ffffff;
+  text-transform:uppercase;margin-bottom:12px;font-weight:700;
+}
+
+/* Algorithm buttons */
+.algo-group{display:flex;flex-direction:column;gap:8px}
+.algo-btn{
+  background:var(--panel2);border:1px solid var(--border);
+  color:#ffffff;font-family:'Inter',sans-serif;
+  font-size:.9rem;font-weight:700;
+  padding:12px 16px;border-radius:8px;cursor:pointer;
+  display:flex;justify-content:space-between;align-items:center;
+  transition:all .15s;
+}
+.algo-btn .badge{
+  font-family:'IBM Plex Mono',monospace;font-size:.65rem;
+  background:var(--border);padding:3px 7px;border-radius:4px;
+  color:#ffffff;font-weight:700;border:1px solid rgba(255,255,255,0.1);
+}
+.algo-btn:hover{border-color:var(--accent);color:var(--text)}
+.algo-btn.active{
+  background:var(--accent);color:#050708;
+  border-color:var(--accent);
+}
+.algo-btn.active .badge{background:rgba(0,0,0,.2);color:#050708;border-color:transparent}
+
+/* Sliders */
+.slider-block{display:flex;flex-direction:column;gap:12px}
+.slider-row{display:flex;flex-direction:column;gap:6px}
+.slider-head{display:flex;justify-content:space-between;align-items:center}
+.slider-name{font-size:.82rem;font-weight:700;color:#ffffff}
+.slider-val{font-family:'IBM Plex Mono',monospace;font-size:.82rem;color:var(--accent);font-weight:700}
+input[type=range]{
+  -webkit-appearance:none;width:100%;height:4px;
+  background:var(--border);border-radius:2px;outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;
+  background:var(--accent);border-radius:50%;cursor:pointer;
+  transition:transform .1s;border:2px solid #ffffff;
+}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+
+/* Action buttons */
+.btn{
+  width:100%;padding:13px;border-radius:8px;
+  font-family:'Inter',sans-serif;font-size:.9rem;font-weight:800;
+  cursor:pointer;border:none;transition:all .15s;letter-spacing:.02em;
+}
+.btn-primary{background:var(--accent);color:#050708}
+.btn-primary:hover{filter:brightness(1.1)}
+.btn-primary:disabled{opacity:.3;cursor:not-allowed;filter:none}
+.btn-secondary{background:transparent;color:#ffffff;border:1.5px solid #ffffff}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+.btn-all{
+  background:linear-gradient(135deg,var(--accent),var(--blue));
+  color:#050708;font-weight:800;
+}
+.btn-all:hover{filter:brightness(1.08)}
+.btn-all:disabled{opacity:.3;cursor:not-allowed;filter:none}
+.btn-group{display:flex;flex-direction:column;gap:8px}
+
+/* Stats grid */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-card{
+  background:var(--panel2);border:1px solid var(--border2);
+  border-radius:8px;padding:12px 14px;
+}
+.stat-label{
+  font-family:'IBM Plex Mono',monospace;font-size:.65rem;
+  color:#ffffff;text-transform:uppercase;letter-spacing:.1em;margin-bottom:5px;font-weight:700;
+}
+.stat-val{
+  font-family:'IBM Plex Mono',monospace;font-size:1.15rem;
+  font-weight:700;color:var(--accent);
+}
+.stat-val.v-red{color:var(--red)}
+.stat-val.v-yel{color:var(--yellow)}
+.stat-val.v-blue{color:var(--blue)}
+.stat-wide{grid-column:span 2}
+
+/* Compare table */
+.cmp-wrap{overflow-x:auto}
+.cmp-table{
+  width:100%;border-collapse:collapse;
+  font-family:'IBM Plex Mono',monospace;font-size:.78rem;
+}
+.cmp-table th{
+  font-size:.65rem;color:#ffffff;text-transform:uppercase;
+  letter-spacing:.1em;padding:6px 8px;
+  border-bottom:1px solid var(--border);text-align:left;font-weight:700;
+}
+.cmp-table td{
+  padding:9px 8px;border-bottom:1px solid var(--border2);
+  font-size:.82rem;color:#ffffff;font-weight:700;
+}
+.cmp-table tr:last-child td{border-bottom:none}
+.cmp-badge{
+  display:inline-block;padding:2px 7px;border-radius:4px;
+  font-size:.62rem;font-weight:700;margin-left:4px;
+}
+.best{background:var(--accent-dim);color:var(--accent);border:1px solid var(--accent)}
+.worst{background:var(--red-dim);color:var(--red);border:1px solid var(--red)}
+
+/* History */
+.history-scroll{overflow-y:auto;flex:1;padding:12px 22px}
+.history-list{display:flex;flex-direction:column;gap:8px}
+.history-card{
+  background:var(--panel2);border:1px solid var(--border2);
+  border-radius:8px;padding:14px 16px;cursor:pointer;
+  transition:border-color .15s,background .15s;
+}
+.history-card:hover{border-color:var(--accent);background:#131620}
+.hc-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.hc-algo{font-size:.9rem;font-weight:800}
+.hc-time{font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:#ffffff}
+.hc-row{display:flex;gap:0;flex-wrap:wrap}
+.hc-stat{
+  font-family:'IBM Plex Mono',monospace;font-size:.72rem;
+  color:var(--muted);margin-right:14px;
+}
+.hc-stat span{color:#ffffff;font-weight:700}
+.history-empty{
+  font-size:.85rem;color:var(--muted);
+  text-align:center;padding:32px 0;line-height:2;
+}
+
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   CANVAS AREA
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+#canvas-area{
+  flex:1;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--panel2);
+}
+#canvas-wrap{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;padding:20px;
+}
+#mazeCanvas{
+  border:1px solid var(--border);border-radius:6px;
+  cursor:crosshair;display:block;image-rendering:pixelated;
+  max-width:100%;max-height:100%;
+}
+
+/* Bottom status bar */
+#bottom-bar{
+  border-top:1px solid var(--border);background:var(--panel);
+  padding:10px 20px;display:flex;align-items:center;gap:16px;
+  flex-shrink:0;
+}
+#status{
+  font-family:'IBM Plex Mono',monospace;font-size:.75rem;
+  color:#ffffff;flex:1;font-weight:700;
+}
+#status .hl{color:var(--accent);font-weight:700}
+.bb-badges{display:flex;gap:8px}
+.bb-badge{
+  font-family:'IBM Plex Mono',monospace;font-size:.7rem;
+  padding:4px 10px;border-radius:4px;
+  background:var(--border2);color:#ffffff;font-weight:700;
+}
+.bb-badge.on{background:var(--accent-dim);color:var(--accent);font-weight:700;border:1px solid var(--accent)}
+
+/* Spinner */
+#spinner{
+  display:none;position:absolute;inset:0;
+  align-items:center;justify-content:center;
+  background:rgba(10,11,15,.8);border-radius:6px;
+  flex-direction:column;gap:14px;z-index:10;
+}
+#spinner.show{display:flex}
+.spin-ring{
+  width:34px;height:34px;
+  border:3px solid var(--border);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+#spinner-msg{
+  font-family:'IBM Plex Mono',monospace;font-size:.75rem;
+  color:var(--accent);letter-spacing:.12em;font-weight:700;
+}
+
+/* Pick badge */
+#pick-badge{
+  display:none;position:absolute;top:24px;left:50%;
+  transform:translateX(-50%);
+  background:var(--accent);color:#050708;
+  font-family:'IBM Plex Mono',monospace;font-size:.72rem;font-weight:700;
+  padding:7px 18px;border-radius:20px;letter-spacing:.1em;
+  pointer-events:none;z-index:5;box-shadow:0 4px 20px rgba(0,229,176,.3);
+  border:2px solid #ffffff;
+}
+#pick-badge.show{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="topbar">
+    <div class="tb-brand">
+      <div class="tb-logo">Maze<span>Lab</span></div>
+      <div class="tb-sub">Weighted Terrain · Comparative Pathfinding</div>
+    </div>
+
+    <div class="tb-legend">
+      <span class="tb-legend-title">Terrain</span>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:#52b788"></div>
+        <span class="leg-name">Grass</span>
+        <span class="leg-cost">×1</span>
+      </div>
+      <div class="leg-divider"></div>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:#c68642"></div>
+        <span class="leg-name">Mud</span>
+        <span class="leg-cost">×5</span>
+      </div>
+      <div class="leg-divider"></div>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:#2196f3"></div>
+        <span class="leg-name">Water</span>
+        <span class="leg-cost">×10</span>
+      </div>
+      <div class="leg-divider"></div>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:#0d0e14;border:1px solid #252836"></div>
+        <span class="leg-name">Wall</span>
+        <span class="leg-cost">blocked</span>
+      </div>
+      <div class="leg-divider"></div>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:#c0392b"></div>
+        <span class="leg-name">Solution</span>
+      </div>
+      <div class="leg-divider"></div>
+      <div class="leg-item">
+        <div class="leg-swatch" style="background:rgba(0,229,176,.3);border:1px solid var(--accent)"></div>
+        <span class="leg-name">Explored</span>
+      </div>
+    </div>
+
+    <div class="tb-actions">
+      <button class="tb-btn tb-btn-ghost" id="setStartBtn">◉ Set Start</button>
+      <button class="tb-btn tb-btn-ghost" id="setEndBtn">⬡ Set End</button>
+      <button class="tb-btn tb-btn-danger" id="clearBtn">✕ Clear</button>
+    </div>
+  </div>
+
+  <div id="body">
+
+    <div id="sidebar">
+      <div id="sidebar-tabs">
+        <div class="stab active" data-pane="controls">Controls</div>
+        <div class="stab" data-pane="stats">Stats</div>
+        <div class="stab" data-pane="history">History</div>
+      </div>
+
+      <div class="tab-pane active" id="pane-controls">
+
+        <div class="sb-section">
+          <div class="sec-label">Algorithm</div>
+          <div class="algo-group">
+            <button class="algo-btn active" data-algo="astar">
+              A* Search <span class="badge">optimal cost</span>
+            </button>
+            <button class="algo-btn" data-algo="bfs">
+              BFS <span class="badge">fewest steps</span>
+            </button>
+            <button class="algo-btn" data-algo="dfs">
+              DFS <span class="badge">exploratory</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sb-section">
+          <div class="sec-label">Maze Size</div>
+          <div class="slider-block">
+            <div class="slider-row">
+              <div class="slider-head">
+                <span class="slider-name">Rows</span>
+                <span class="slider-val" id="rowVal">21</span>
+              </div>
+              <input type="range" id="rowSlider" min="11" max="41" step="2" value="21"/>
+            </div>
+            <div class="slider-row">
+              <div class="slider-head">
+                <span class="slider-name">Columns</span>
+                <span class="slider-val" id="colVal">31</span>
+              </div>
+              <input type="range" id="colSlider" min="11" max="61" step="2" value="31"/>
+            </div>
+          </div>
+        </div>
+
+        <div class="sb-section">
+          <div class="btn-group">
+            <button class="btn btn-secondary" id="generateBtn">⟳ Generate New Maze</button>
+            <button class="btn btn-primary"   id="solveBtn" disabled>▶ Solve</button>
+            <button class="btn btn-all"        id="solveAllBtn" disabled>⚡ Run All Three</button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="tab-pane" id="pane-stats">
+        <div class="sb-section">
+          <div class="sec-label">Last Result</div>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Algorithm</div>
+              <div class="stat-val" id="st-algo" style="font-size:.9rem">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Steps</div>
+              <div class="stat-val" id="st-steps">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total Cost</div>
+              <div class="stat-val v-yel" id="st-cost">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Explored</div>
+              <div class="stat-val v-red" id="st-explored">—</div>
+            </div>
+            <div class="stat-card stat-wide">
+              <div class="stat-label">Time Taken</div>
+              <div class="stat-val v-blue" id="st-time">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sb-section" id="cmp-section" style="display:none">
+          <div class="sec-label">Run-All Comparison</div>
+          <div class="cmp-wrap">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th>Algo</th><th>Steps</th><th>Cost</th><th>Explored</th><th>ms</th>
+                </tr>
+              </thead>
+              <tbody id="cmp-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="pane-history">
+        <div class="sb-section" style="padding-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="sec-label" style="margin-bottom:0">Past Solves</div>
+            <button class="tb-btn tb-btn-ghost" id="clearHistoryBtn"
+              style="padding:5px 12px;font-size:.72rem">Clear All</button>
+          </div>
+        </div>
+        <div class="history-scroll">
+          <div class="history-list" id="history-list">
+            <div class="history-empty">No solves yet.<br/>Run an algorithm to see results here.</div>
+          </div>
+        </div>
+      </div>
+
+    </div><div id="canvas-area">
+      <div id="canvas-wrap">
+        <div id="pick-badge">CLICK A CELL TO PLACE</div>
+        <canvas id="mazeCanvas"></canvas>
+        <div id="spinner">
+          <div class="spin-ring"></div>
+          <span id="spinner-msg">GENERATING...</span>
+        </div>
+      </div>
+      <div id="bottom-bar">
+        <div id="status">Click <span class="hl">Generate New Maze</span> to begin</div>
+        <div class="bb-badges">
+          <div class="bb-badge" id="badge-algo">No algo selected</div>
+          <div class="bb-badge" id="badge-size">—</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API    = 'http://localhost:5000/api';
+const canvas = document.getElementById('mazeCanvas');
+const ctx    = canvas.getContext('2d');
+
+let mazeData    = null;
+let startCell   = null;
+let endCell     = null;
+let algorithm   = 'astar';
+let pickMode    = null;
+let animFrame   = null;
+let history     = [];
+let lastVisited = [];
+let lastPath    = [];
+
+// Terrain base + lit colors
+const CB  = {'-1':'#0a0b0f','1':'#2d6a4f','5':'#7a4f2a','10':'#163d5e'};
+const CLT = {'-1':'#0a0b0f','1':'#52b788','5':'#c68642','10':'#2196f3'};
+function tc(v,lit){return(lit?CLT:CB)[String(v)]||'#1a1a22'}
+
+function cellSize(){
+  if(!mazeData)return 18;
+  const w=document.getElementById('canvas-wrap');
+  const mw=w.clientWidth-40,mh=w.clientHeight-40;
+  return Math.max(7,Math.min(28,Math.floor(mw/mazeData.cols),Math.floor(mh/mazeData.rows)));
+}
+
+function drawMaze(visited=[],path=[],progress=1){
+  if(!mazeData)return;
+  const CELL=cellSize();
+  canvas.width=mazeData.cols*CELL;
+  canvas.height=mazeData.rows*CELL;
+
+  const vCut=Math.floor(visited.length*progress);
+  const pCut=progress>=1?path.length:Math.floor(path.length*Math.max(0,(progress*2-1)));
+  const vSet=new Set(visited.slice(0,vCut).map(v=>v[0]+','+v[1]));
+  const pSet=new Set(path.slice(0,pCut).map(v=>v[0]+','+v[1]));
+  const sKey=(startCell||mazeData.start).join(',');
+  const eKey=(endCell  ||mazeData.end  ).join(',');
+
+  for(let r=0;r<mazeData.rows;r++){
+    for(let c=0;c<mazeData.cols;c++){
+      const k=r+','+c,v=mazeData.grid[r][c];
+      const x=c*CELL,y=r*CELL;
+      let col=tc(v);
+      if(vSet.has(k)&&v!==-1) col=blend(tc(v,true),'#00e5b0',.3);
+      if(pSet.has(k))         col='#c0392b';
+      ctx.fillStyle=col;ctx.fillRect(x,y,CELL,CELL);
+      if(v!==-1&&CELL>=9){ctx.strokeStyle='rgba(0,0,0,.2)';ctx.lineWidth=.5;ctx.strokeRect(x+.5,y+.5,CELL-1,CELL-1)}
+    }
+  }
+  marker(sKey,'#00e5b0','S',CELL);
+  marker(eKey,'#ff5f5f','E',CELL);
+}
+
+function marker(key,color,label,CELL){
+  const[r,c]=key.split(',').map(Number);
+  ctx.fillStyle=color;ctx.fillRect(c*CELL,r*CELL,CELL,CELL);
+  if(CELL>=11){
+    ctx.fillStyle='#050708';
+    ctx.font=`bold ${Math.max(7,CELL*.56)}px Inter,sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(label,c*CELL+CELL/2,r*CELL+CELL/2);
+  }
+}
+
+function blend(h1,h2,t){
+  const p=n=>parseInt(n,16);
+  const r1=p(h1.slice(1,3)),g1=p(h1.slice(3,5)),b1=p(h1.slice(5,7));
+  const r2=p(h2.slice(1,3)),g2=p(h2.slice(3,5)),b2=p(h2.slice(5,7));
+  return '#'+[r1+(r2-r1)*t,g1+(g2-g1)*t,b1+(b2-b1)*t].map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+}
+
+function animate(visited,path,onDone){
+  if(animFrame)cancelAnimationFrame(animFrame);
+  const dur=Math.max(60,visited.length*1.2);
+  let f=0;
+  (function step(){
+    f++;const p=Math.min(f/dur,1);
+    drawMaze(visited,path,p);
+    if(p<1){animFrame=requestAnimationFrame(step)}
+    else{drawMaze(visited,path,1);if(onDone)onDone();}
+  })();
+}
+
+async function generateMaze(){
+  const rows=document.getElementById('rowSlider').value;
+  const cols=document.getElementById('colSlider').value;
+  showSpinner('GENERATING...');
+  try{
+    const res=await fetch(`${API}/maze?rows=${rows}&cols=${cols}`);
+    mazeData=await res.json();
+    startCell=null;endCell=null;lastVisited=[];lastPath=[];
+    clearStats();drawMaze();
+    document.getElementById('solveBtn').disabled=false;
+    document.getElementById('solveAllBtn').disabled=false;
+    document.getElementById('badge-size').textContent=`${mazeData.rows} × ${mazeData.cols}`;
+    setStatus('Maze ready — pick an algorithm and hit Solve');
+  }catch(e){setStatus('Cannot reach backend — is app.py running?')}
+  hideSpinner();
+}
+
+async function solve(){
+  if(!mazeData)return;
+  if(animFrame)cancelAnimationFrame(animFrame);
+  showSpinner('SOLVING...');
+  try{
+    const res=await fetch(`${API}/solve`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({algorithm,start:startCell,end:endCell})});
+    const r=await res.json();hideSpinner();
+    lastVisited=r.visited||[];lastPath=r.path||[];
+    updateStats(r);pushHistory(r);
+    document.getElementById('cmp-section').style.display='none';
+    animate(lastVisited,lastPath,()=>setStatus(`Done · ${r.steps} steps · cost ${r.total_cost} · ${r.time_ms} ms`));
+    switchTab('stats');
+  }catch(e){hideSpinner();setStatus('Solve error — is app.py running?')}
+}
+
+async function solveAll(){
+  if(!mazeData)return;
+  if(animFrame)cancelAnimationFrame(animFrame);
+  showSpinner('RUNNING ALL THREE...');
+  try{
+    const res=await fetch(`${API}/solve-all`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start:startCell,end:endCell})});
+    const results=await res.json();hideSpinner();
+    const astarR=results.find(r=>r.algorithm==='astar')||results[0];
+    lastVisited=astarR.visited||[];lastPath=astarR.path||[];
+    updateStats(astarR);results.forEach(r=>pushHistory(r));
+    showComparison(results);
+    animate(lastVisited,lastPath,()=>setStatus('All three complete — see Stats tab for comparison'));
+    switchTab('stats');
+  }catch(e){hideSpinner();setStatus('Error — is app.py running?')}
+}
+
+function updateStats(r){
+  const name={bfs:'BFS',dfs:'DFS',astar:'A*'}[r.algorithm]||r.algorithm.toUpperCase();
+  document.getElementById('st-algo').textContent     = name;
+  document.getElementById('st-steps').textContent    = r.steps||0;
+  document.getElementById('st-cost').textContent     = r.total_cost||0;
+  document.getElementById('st-explored').textContent = r.explored||0;
+  document.getElementById('st-time').textContent     = (r.time_ms||0)+' ms';
+  const badge=document.getElementById('badge-algo');
+  badge.textContent=name;badge.className='bb-badge on';
+}
+
+function clearStats(){
+  ['st-algo','st-steps','st-cost','st-explored','st-time'].forEach(id=>document.getElementById(id).textContent='—');
+  const b=document.getElementById('badge-algo');b.textContent='No algo selected';b.className='bb-badge';
+}
+
+function showComparison(results){
+  document.getElementById('cmp-section').style.display='block';
+  const body=document.getElementById('cmp-body');body.innerHTML='';
+  const minCost=Math.min(...results.map(r=>r.total_cost||Infinity));
+  const maxCost=Math.max(...results.map(r=>r.total_cost||0));
+  const minExp =Math.min(...results.map(r=>r.explored||Infinity));
+  const maxExp =Math.max(...results.map(r=>r.explored||0));
+  const ac={bfs:'#5b9cf6',dfs:'#f5c842',astar:'#00e5b0'};
+  results.forEach(r=>{
+    const n={bfs:'BFS',dfs:'DFS',astar:'A*'}[r.algorithm]||r.algorithm;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="color:${ac[r.algorithm]||'#fff'};font-weight:700">${n}</td>
+      <td>${r.steps}</td>
+      <td>${r.total_cost}${r.total_cost===minCost?' <span class="cmp-badge best">best</span>':r.total_cost===maxCost?' <span class="cmp-badge worst">high</span>':''}</td>
+      <td>${r.explored}${r.explored===minExp?' <span class="cmp-badge best">least</span>':r.explored===maxExp?' <span class="cmp-badge worst">most</span>':''}</td>
+      <td>${r.time_ms}</td>`;
+    body.appendChild(tr);
+  });
+}
+
+function pushHistory(r){
+  history.unshift({...r,timestamp:new Date().toLocaleTimeString()});
+  if(history.length>20)history.pop();
+  renderHistory();
+}
+
+function renderHistory(){
+  const list=document.getElementById('history-list');
+  if(!history.length){list.innerHTML='<div class="history-empty">No solves yet.<br/>Run an algorithm to see results here.</div>';return;}
+  const ac={bfs:'#5b9cf6',dfs:'#f5c842',astar:'#00e5b0'};
+  list.innerHTML=history.map((r,i)=>{
+    const n={bfs:'BFS',dfs:'DFS',astar:'A*'}[r.algorithm]||r.algorithm.toUpperCase();
+    return`<div class="history-card" onclick="replayHistory(${i})">
+      <div class="hc-header">
+        <span class="hc-algo" style="color:${ac[r.algorithm]||'#fff'}">${n}</span>
+        <span class="hc-time">${r.timestamp}</span>
+      </div>
+      <div class="hc-row">
+        <span class="hc-stat">steps <span>${r.steps}</span></span>
+        <span class="hc-stat">cost <span>${r.total_cost}</span></span>
+        <span class="hc-stat">explored <span>${r.explored}</span></span>
+        <span class="hc-stat">time <span>${r.time_ms}ms</span></span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function replayHistory(i){
+  const r=history[i];if(!r||!mazeData)return;
+  if(animFrame)cancelAnimationFrame(animFrame);
+  updateStats(r);
+  animate(r.visited||[],r.path||[],()=>setStatus(`Replay: ${({bfs:'BFS',dfs:'DFS',astar:'A*'}[r.algorithm]||r.algorithm)} · ${r.steps} steps · cost ${r.total_cost}`));
+  switchTab('stats');
+}
+
+canvas.addEventListener('click',e=>{
+  if(!mazeData||!pickMode)return;
+  const rect=canvas.getBoundingClientRect();
+  const CELL=cellSize();
+  const col=Math.floor((e.clientX-rect.left)*(canvas.width/rect.width)/CELL);
+  const row=Math.floor((e.clientY-rect.top )*(canvas.height/rect.height)/CELL);
+  if(row<0||row>=mazeData.rows||col<0||col>=mazeData.cols)return;
+  if(mazeData.grid[row][col]===-1){setStatus('That cell is a wall — click an open cell');return;}
+  if(pickMode==='start')startCell=[row,col];else endCell=[row,col];
+  pickMode=null;
+  document.getElementById('pick-badge').classList.remove('show');
+  canvas.style.cursor='crosshair';
+  drawMaze(lastVisited,lastPath,1);
+  setStatus('Point set — hit Solve');
+});
+
+document.getElementById('generateBtn').addEventListener('click',generateMaze);
+document.getElementById('solveBtn').addEventListener('click',solve);
+document.getElementById('solveAllBtn').addEventListener('click',solveAll);
+document.getElementById('clearBtn').addEventListener('click',()=>{
+  if(animFrame)cancelAnimationFrame(animFrame);
+  lastVisited=[];lastPath=[];clearStats();drawMaze();
+  document.getElementById('cmp-section').style.display='none';
+  setStatus('Cleared');
+});
+document.getElementById('setStartBtn').addEventListener('click',()=>{
+  pickMode='start';
+  document.getElementById('pick-badge').textContent='CLICK A CELL — SET START';
+  document.getElementById('pick-badge').classList.add('show');
+  canvas.style.cursor='cell';
+});
+document.getElementById('setEndBtn').addEventListener('click',()=>{
+  pickMode='end';
+  document.getElementById('pick-badge').textContent='CLICK A CELL — SET END';
+  document.getElementById('pick-badge').classList.add('show');
+  canvas.style.cursor='cell';
+});
+document.getElementById('clearHistoryBtn').addEventListener('click',()=>{history=[];renderHistory();});
+document.querySelectorAll('.algo-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.algo-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');algorithm=btn.dataset.algo;
+    document.getElementById('badge-algo').textContent=algorithm==='astar'?'A*':algorithm.toUpperCase();
+    document.getElementById('badge-algo').className='bb-badge on';
+  });
+});
+document.getElementById('rowSlider').addEventListener('input',e=>document.getElementById('rowVal').textContent=e.target.value);
+document.getElementById('colSlider').addEventListener('input',e=>document.getElementById('colVal').textContent=e.target.value);
+document.querySelectorAll('.stab').forEach(t=>t.addEventListener('click',()=>switchTab(t.dataset.pane)));
+function switchTab(pane){
+  document.querySelectorAll('.stab').forEach(t=>t.classList.toggle('active',t.dataset.pane===pane));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.toggle('active',p.id==='pane-'+pane));
+}
+window.addEventListener('resize',()=>{if(mazeData)drawMaze(lastVisited,lastPath,1)});
+function showSpinner(msg){document.getElementById('spinner-msg').textContent=msg;document.getElementById('spinner').classList.add('show')}
+function hideSpinner(){document.getElementById('spinner').classList.remove('show')}
+function setStatus(msg){document.getElementById('status').innerHTML=msg.replace(/·/g,'<span class="hl"> · </span>')}
+
+generateMaze();
+</script>
+</body>
+</html>
