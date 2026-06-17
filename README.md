@@ -4,6 +4,8 @@ An interactive comparison of three fundamental AI search algorithms — **BFS**,
 
 Unlike typical pathfinding demos that use uniform-cost mazes (where every algorithm produces an identical result), MazeLab assigns distinct movement costs to different terrain types. This forces BFS, DFS, and A* to genuinely diverge — and that divergence is animated live in the browser.
 
+https://github.com/user-attachments/assets/32126513-4905-4279-b2f9-5f88f15c9a76
+
 ---
 
 ## Why This Project Is Different
